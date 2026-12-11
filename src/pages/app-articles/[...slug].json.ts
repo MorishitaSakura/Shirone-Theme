@@ -7,6 +7,15 @@ import { getPostUrl } from "@utils/url-utils";
 import { resolveAsset } from "@utils/asset-utils";
 import { siteConfig } from "@/config";
 
+export async function getStaticPaths() {
+	const entries = await getCollection("posts", ({ data }) => data.draft !== true);
+	return entries
+		.filter((entry) => !isEncryptedPost(entry.data))
+		.map((entry) => ({
+			params: { slug: entry.id.replace(/\.(md|mdx|markdown)$/i, "") },
+		}));
+}
+
 /**
  * Public raw-Markdown article endpoint for the Android Compose reader.
  * Drafts and encrypted posts are intentionally indistinguishable from missing posts.
