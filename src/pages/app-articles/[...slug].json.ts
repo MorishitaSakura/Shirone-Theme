@@ -35,7 +35,7 @@ export async function GET(context: APIContext): Promise<Response> {
 		: "";
 	const imageUrl = imagePath ? new URL(imagePath, site).href : null;
 	let markdown = sanitizeMdxForFeed(post.body ?? "");
-	const imageMatches = [...markdown.matchAll(/!\\[([^\\]]*)\\]\\(([^)\\s]+)(?:\\s+["']([^"']*)["'])?\\)/g)];
+	const imageMatches = [...markdown.matchAll(/!\[([^\]]*)\]\(([^)\s]+)(?:\s+["']([^"']*)["'])?\)/g)];
 	for (const match of imageMatches) {
 		const [fullMatch, alt, source, title] = match;
 		if (/^(https?:|data:|\/\/)/i.test(source)) continue;
