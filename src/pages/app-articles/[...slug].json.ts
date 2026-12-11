@@ -1,8 +1,10 @@
 import { getCollection } from "astro:content";
+import path from "node:path";
 import type { APIContext } from "astro";
 import { sanitizeMdxForFeed } from "@utils/feed";
 import { isEncryptedPost } from "@utils/post-encryption";
 import { getPostUrl } from "@utils/url-utils";
+import { resolveAsset } from "@utils/asset-utils";
 import { siteConfig } from "@/config";
 
 /**
@@ -25,10 +27,23 @@ export async function GET(context: APIContext): Promise<Response> {
 
 	const site = context.site ?? new URL(siteConfig.site);
 	const articleUrl = new URL(getPostUrl(post), site).href;
-	const imageUrl = post.data.image
-		? new URL(post.data.image, articleUrl).href
-		: null;
-	const markdown = sanitizeMdxForFeed(post.body ?? "");
+	const imageBasePath = post.filePath
+		? path.relative(path.resolve("src"), path.dirname(post.filePath))
+		: path.join("content/posts", path.dirname(post.id));
+	const imagePath = post.data.image
+		? await resolveAsset(post.data.image, imageBasePath)
+		: "";
+	const imageUrl = imagePath ? new URL(imagePath, site).href : null;
+	let markdown = sanitizeMdxForFeed(post.body ?? "");
+	const imageMatches = [...markdown.matchAll(/!\\[([^\\]]*)\\]\\(([^)\\s]+)(?:\\s+["']([^"']*)["'])?\\)/g)];
+	for (const match of imageMatches) {
+		const [fullMatch, alt, source, title] = match;
+		if (/^(https?:|data:|\/\/)/i.test(source)) continue;
+		const resolved = await resolveAsset(source, imageBasePath);
+		const absolute = new URL(resolved, site).href;
+		const replacement = `![${alt}](${absolute}${title ? ` "${title}"` : ""})`;
+		markdown = markdown.replace(fullMatch, replacement);
+	}
 
 	return Response.json(
 		{
