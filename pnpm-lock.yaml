@@ -9152,10 +9152,6 @@ snapshots:
       '@iconify/types': 2.0.0
       '@iconify/utils': 3.1.4
 
-  animejs@4.2.2:
-    resolution: {tarball: https://registry.npmjs.org/animejs/-/animejs-4.2.2.tgz}
-
-
   astro@7.3.5(@astrojs/markdown-remark@7.3.1)(@types/node@24.13.3)(jiti@2.7.0)(sass@1.80.4)(stylus@0.64.0)(terser@5.43.1)(yaml@2.9.1):
     dependencies:
       '@astrojs/compiler-rs': 0.5.0
