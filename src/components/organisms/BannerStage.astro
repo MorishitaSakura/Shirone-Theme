@@ -441,6 +441,13 @@ const initialMobileBanner = page === "home";
 		}
 	}
 
+	function readMotionDuration(property: string, fallback: number): number {
+		const value = Number.parseFloat(
+			getComputedStyle(document.documentElement).getPropertyValue(property),
+		);
+		return Number.isFinite(value) && value > 0 ? value : fallback;
+	}
+
 	function startSubtitleCarousel(page: SidebarPage | undefined) {
 		if (!subtitle || !page || page !== "home") {
 			stopSubtitleCarousel();
