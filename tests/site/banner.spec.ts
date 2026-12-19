@@ -417,6 +417,46 @@ test.describe("banner wallpaper", () => {
 		expect(requests).toEqual([]);
 	});
 
+	test("mobile home brand title stays balanced at narrow viewport widths", async ({
+		page,
+	}) => {
+		for (const width of [320, 360, 375, 390, 430]) {
+			await page.setViewportSize({ width, height: 844 });
+			await page.goto("/", { waitUntil: "domcontentloaded" });
+			await waitForBannerState(page, true);
+			const title = page.locator("[data-banner-home-copy] h1");
+			const layout = await title.evaluate((element) => {
+				const primary = element.querySelector<HTMLElement>(
+					".banner-stage__home-title-primary",
+				);
+				const secondary = element.querySelector<HTMLElement>(
+					".banner-stage__home-title-secondary",
+				);
+				if (!primary) return null;
+				const primaryStyle = getComputedStyle(primary);
+				return {
+					primaryFits:
+						primary.scrollWidth <= primary.clientWidth &&
+						primary.getBoundingClientRect().height <=
+							Number.parseFloat(primaryStyle.lineHeight) + 1,
+					secondaryDisplay: secondary
+						? getComputedStyle(secondary).display
+						: null,
+					separatorDisplay: getComputedStyle(
+						element.querySelector(".banner-stage__home-title-separator") ??
+							element,
+					).display,
+				};
+			});
+			expect(layout).not.toBeNull();
+			expect(layout?.primaryFits).toBe(true);
+			if (layout?.secondaryDisplay !== null) {
+				expect(layout?.secondaryDisplay).toBe("block");
+				expect(layout?.separatorDisplay).toBe("none");
+			}
+		}
+	});
+
 	test("mobile home loads only mobile image resources", async ({ page }) => {
 		await page.setViewportSize({ width: 390, height: 844 });
 		const requests: string[] = [];
