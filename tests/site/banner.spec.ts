@@ -435,6 +435,10 @@ test.describe("banner wallpaper", () => {
 				if (!primary) return null;
 				const primaryStyle = getComputedStyle(primary);
 				return {
+					primaryFontSize: Number.parseFloat(primaryStyle.fontSize),
+					secondaryFontSize: secondary
+						? Number.parseFloat(getComputedStyle(secondary).fontSize)
+						: null,
 					primaryFits:
 						primary.scrollWidth <= primary.clientWidth &&
 						primary.getBoundingClientRect().height <=
@@ -450,7 +454,9 @@ test.describe("banner wallpaper", () => {
 			});
 			expect(layout).not.toBeNull();
 			expect(layout?.primaryFits).toBe(true);
+			expect(layout?.primaryFontSize).toBeGreaterThanOrEqual(36);
 			if (layout?.secondaryDisplay !== null) {
+				expect(layout?.secondaryFontSize).toBeGreaterThanOrEqual(30);
 				expect(layout?.secondaryDisplay).toBe("block");
 				expect(layout?.separatorDisplay).toBe("none");
 			}
