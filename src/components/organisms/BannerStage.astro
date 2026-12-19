@@ -394,6 +394,18 @@ const initialMobileBanner = page === "home";
 		runtime.timer = null;
 	}
 
+	function getSubtitleTexts(): string[] {
+		if (!stage) return [];
+		try {
+			const parsed: unknown = JSON.parse(stage.dataset.homeSubtitles || "[]");
+			return Array.isArray(parsed)
+				? parsed.filter((item): item is string => typeof item === "string")
+				: [];
+		} catch {
+			return [];
+		}
+	}
+
 	function stopSubtitleCarousel() {
 		runtime.subtitleGeneration += 1;
 		if (runtime.subtitleTimer !== null) {
