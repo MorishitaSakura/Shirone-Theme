@@ -904,6 +904,8 @@ const initialMobileBanner = page === "home";
 					if (prefersReducedMotion()) {
 						stopLayerMotions();
 						showSubtitleImmediately();
+					} else {
+						runtime.subtitlePage = null;
 					}
 					syncBanner();
 				});
