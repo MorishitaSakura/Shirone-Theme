@@ -22,19 +22,6 @@ async function waitForBannerState(
 	);
 }
 
-async function expectSubtitleTyping(page: import("@playwright/test").Page) {
-	const subtitle = page.locator("#banner-wrapper [data-banner-home-copy] p");
-	const expected = "特別なことはないけど、君がいると十分です";
-	await expect(subtitle).toHaveAttribute("data-subtitle-state", "typing");
-	const typingText = await subtitle.textContent();
-	expect(typingText).toBeTruthy();
-	expect(expected.startsWith(typingText ?? "")).toBe(true);
-	await expect(subtitle).toHaveAttribute("data-subtitle-state", "complete", {
-		timeout: 7_500,
-	});
-	await expect(subtitle).toHaveText(expected);
-}
-
 async function expectBannerOverlap(page: import("@playwright/test").Page) {
 	const geometry = await page.evaluate(() => {
 		const banner = document.getElementById("banner-wrapper");
@@ -307,42 +294,50 @@ test.describe("banner wallpaper", () => {
 		expect(html).not.toContain("/assets/banner/desktop/1.webp");
 	});
 
-	test("desktop exposes subtitle typewriter controls", async ({ page }) => {
+	test("subtitle carousel keeps every replacement hidden until blur animation starts", async ({
+		page,
+	}) => {
+		await page.addInitScript(() => {
+			const snapshots: Array<{ text: string; state: string; filter: string; opacity: string }> = [];
+			const observer = new MutationObserver((records) => {
+				for (const record of records) {
+					if (record.type !== "childList") continue;
+					const target = record.target.parentElement;
+					if (!(target instanceof HTMLParagraphElement) || !target.closest("[data-banner-home-copy]")) continue;
+					const style = getComputedStyle(target);
+					snapshots.push({
+						text: target.textContent || "",
+						state: target.dataset.subtitleState || "",
+						filter: style.filter,
+						opacity: style.opacity,
+					});
+				}
+			});
+			document.addEventListener("DOMContentLoaded", () => {
+				const subtitle = document.querySelector("#banner-wrapper [data-banner-home-copy] p");
+				if (subtitle) observer.observe(subtitle, { childList: true });
+				(window as Window & { __subtitleSnapshots?: typeof snapshots }).__subtitleSnapshots = snapshots;
+			}, { once: true });
+		});
 		await page.goto("/", { waitUntil: "domcontentloaded" });
 		await waitForBannerState(page, true);
-		await expect(page.locator("#banner-wrapper")).toHaveAttribute(
-			"data-subtitle-typewriter-enabled",
-			"true",
-		);
-		await expect(page.locator("#banner-wrapper")).toHaveAttribute(
-			"data-subtitle-typewriter-speed",
-			"100",
-		);
-		await expect(page.locator("#banner-wrapper")).toHaveAttribute(
-			"data-subtitle-typewriter-delete-speed",
-			"50",
-		);
-		await expect(page.locator("#banner-wrapper")).toHaveAttribute(
-			"data-subtitle-typewriter-pause-time",
-			"2000",
-		);
-		await expect(page.locator("#banner-wrapper")).toHaveAttribute(
-			"data-subtitle-typewriter-loop",
-			"true",
-		);
-		await expect(page.locator("#banner-wrapper")).toHaveAttribute(
-			"data-home-subtitles",
-			JSON.stringify([
-				"特別なことはないけど、君がいると十分です",
-				"今でもあなたは私の光",
-				"君ってさ、知らないうちに私の毎日になってたよ",
-				"君と話すと、なんか毎日がちょっと楽しくなるんだ",
-				"今日はなんでもない日。でも、ちょっとだけいい日",
-			]),
-		);
+		const subtitle = page.locator("#banner-wrapper [data-banner-home-copy] p");
+		await expect(subtitle).toHaveAttribute("data-subtitle-state", "animating");
+		await expect(subtitle).toHaveText("特別なことはないけど，君がいると十分です".replace("，", "、"));
+		await page.waitForFunction(() => {
+			const snapshots = (window as Window & { __subtitleSnapshots?: Array<{ text: string }> }).__subtitleSnapshots || [];
+			return snapshots.some((snapshot) => snapshot.text === "今でもあなたは私の光");
+		}, { timeout: 8000 });
+		const snapshot = await page.evaluate(() => {
+			const snapshots = (window as Window & { __subtitleSnapshots?: Array<{ text: string; state: string; filter: string; opacity: string }> }).__subtitleSnapshots || [];
+			return snapshots.find((item) => item.text === "今でもあなたは私の光");
+		});
+		expect(snapshot?.state).toBe("animating");
+		expect(snapshot?.filter).toContain("blur");
+		expect(Number(snapshot?.opacity)).toBeLessThan(1);
 	});
 
-	test("desktop loads only desktop images and types home subtitle", async ({
+	test("desktop loads only desktop images and displays home subtitle", async ({
 		page,
 	}) => {
 		const requests: string[] = [];
@@ -353,7 +348,7 @@ test.describe("banner wallpaper", () => {
 		await page.goto("/", { waitUntil: "domcontentloaded" });
 		await waitForBannerState(page, true);
 		await expect(page.locator("#banner-wrapper h1")).toHaveText("Shirone");
-		await expectSubtitleTyping(page);
+		await expect(page.locator('#banner-wrapper [data-banner-home-copy] p')).toHaveAttribute('data-subtitle-state', 'animating');
 		await expect(page.locator("#navbar")).toHaveClass(
 			/top-app-bar--transparent/,
 		);
