@@ -302,7 +302,7 @@ test.describe("banner wallpaper", () => {
 			const observer = new MutationObserver((records) => {
 				for (const record of records) {
 					if (record.type !== "childList") continue;
-					const target = record.target.parentElement;
+					const target = record.target;
 					if (!(target instanceof HTMLParagraphElement) || !target.closest("[data-banner-home-copy]")) continue;
 					const style = getComputedStyle(target);
 					snapshots.push({
@@ -323,11 +323,11 @@ test.describe("banner wallpaper", () => {
 		await waitForBannerState(page, true);
 		const subtitle = page.locator("#banner-wrapper [data-banner-home-copy] p");
 		await expect(subtitle).toHaveAttribute("data-subtitle-state", "animating");
-		await expect(subtitle).toHaveText("特別なことはないけど，君がいると十分です".replace("，", "、"));
+		await expect(subtitle).toHaveText("特別なことはないけど、君がいると十分です");
 		await page.waitForFunction(() => {
 			const snapshots = (window as Window & { __subtitleSnapshots?: Array<{ text: string }> }).__subtitleSnapshots || [];
 			return snapshots.some((snapshot) => snapshot.text === "今でもあなたは私の光");
-		}, { timeout: 8000 });
+		}, undefined, { timeout: 8000 });
 		const snapshot = await page.evaluate(() => {
 			const snapshots = (window as Window & { __subtitleSnapshots?: Array<{ text: string; state: string; filter: string; opacity: string }> }).__subtitleSnapshots || [];
 			return snapshots.find((item) => item.text === "今でもあなたは私の光");
