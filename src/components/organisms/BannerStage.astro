@@ -228,9 +228,17 @@ const initialMobileBanner = page === "home";
 					</>
 				)}
 			</h1>
+			<script is:inline>
+				if (
+					!window.matchMedia("(prefers-reduced-motion: reduce)").matches &&
+					!document.documentElement.classList.contains("motion-reduced")
+				) {
+					document.documentElement.dataset.bannerSubtitleMotion = "ready";
+				}
+			</script>
 			<p
 				aria-label={defaultInitialSubtitle}
-				data-subtitle-state="complete"
+				data-subtitle-state="pending"
 			>
 				{defaultInitialSubtitle}
 			</p>
@@ -415,6 +423,7 @@ const initialMobileBanner = page === "home";
 		runtime.subtitleAnimation?.cancel();
 		runtime.subtitleAnimation = null;
 		runtime.subtitleVisible = false;
+		delete document.documentElement.dataset.bannerSubtitleMotion;
 		if (subtitle) {
 			const texts = getSubtitleTexts();
 			subtitle.textContent = texts[0] || "";
@@ -466,41 +475,62 @@ const initialMobileBanner = page === "home";
 		if (!texts.length) {
 			subtitle.textContent = "";
 			subtitle.dataset.subtitleState = "complete";
+			delete document.documentElement.dataset.bannerSubtitleMotion;
 			return;
 		}
 
+		// Keep the subtitle hidden in its CSS start state until Anime.js is ready.
+		document.documentElement.dataset.bannerSubtitleMotion = "ready";
+		subtitle.dataset.subtitleState = "pending";
+		const animePromise = import("animejs");
 		let textIndex = 0;
-		const showNextSubtitle = () => {
-			if (generation !== runtime.subtitleGeneration || !subtitle) return;
-			const nextText = texts[textIndex] || "";
-			subtitle.textContent = nextText;
-			subtitle.dataset.subtitleState = "complete";
-			textIndex = (textIndex + 1) % texts.length;
 
-			if (texts.length > 1) {
-				runtime.subtitleTimer = window.setTimeout(showNextSubtitle, 6000);
+		const scheduleNextSubtitle = () => {
+			if (texts.length > 1 && generation === runtime.subtitleGeneration) {
+				runtime.subtitleTimer = window.setTimeout(() => {
+					void showNextSubtitle();
+				}, 6000);
 			} else {
 				runtime.subtitleTimer = null;
 			}
+		};
 
-			if (typeof window !== "undefined" && !prefersReducedMotion()) {
-				void import("animejs").then(({ animate }) => {
-					if (generation !== runtime.subtitleGeneration || !subtitle) return;
-					runtime.subtitleAnimation?.cancel();
-					runtime.subtitleAnimation = animate(subtitle, {
-						filter: ["blur(6px)", "blur(0px)"],
-						opacity: [0, 1],
+		const showNextSubtitle = async () => {
+			if (generation !== runtime.subtitleGeneration || !subtitle) return;
+
+			try {
+				const { animate } = await animePromise;
+				if (generation !== runtime.subtitleGeneration || !subtitle) return;
+				if (prefersReducedMotion()) {
+					showSubtitleImmediately();
+					return;
+				}
+
+				const nextText = texts[textIndex] || "";
+				textIndex = (textIndex + 1) % texts.length;
+				runtime.subtitleAnimation?.cancel();
+				subtitle.textContent = nextText;
+				subtitle.dataset.subtitleState = "animating";
+				runtime.subtitleAnimation = animate(subtitle, {
+					filter: ["blur(6px)", "blur(0px)"],
+					opacity: [0, 1],
 					scale: [1.02, 1],
 					duration: 800,
 					ease: "out(3)",
 				});
-				}).catch(() => {
-					// Keep the complete subtitle visible if the optional animation chunk fails.
-				});
+				scheduleNextSubtitle();
+			} catch {
+				// A failed optional animation chunk must never leave the subtitle hidden.
+				if (generation !== runtime.subtitleGeneration || !subtitle) return;
+				subtitle.textContent = texts[textIndex] || "";
+				textIndex = (textIndex + 1) % texts.length;
+				subtitle.dataset.subtitleState = "complete";
+				delete document.documentElement.dataset.bannerSubtitleMotion;
+				scheduleNextSubtitle();
 			}
 		};
 
-		showNextSubtitle();
+		void showNextSubtitle();
 	}
 
 	function preloadNext(images: string[], index: number) {
@@ -1015,6 +1045,11 @@ const initialMobileBanner = page === "home";
 			margin-top: 0.75rem
 			font: var(--m3e-type-headline-small)
 
+		:global(html[data-banner-subtitle-motion="ready"]) .banner-stage__copy--home p[data-subtitle-state="pending"]
+			filter: blur(6px)
+			opacity: 0
+			transform: scale(1.02)
+			will-change: filter, opacity, transform
 
 		.banner-stage__copy--context
 			inset: 50% auto auto 50%
