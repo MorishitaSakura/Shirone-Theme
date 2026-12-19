@@ -26,6 +26,11 @@ const initialLabel =
 	initialCopyMode === "context"
 		? normalizedTitle
 		: siteConfig.banner.homeText.title;
+const homeTitleParts = siteConfig.banner.homeText.title
+	.split("|")
+	.map((part) => part.trim());
+const homeTitlePrimary = homeTitleParts[0] ?? siteConfig.banner.homeText.title;
+const homeTitleSecondary = homeTitleParts.slice(1).join(" | ");
 
 interface ResponsiveBannerImage {
 	fallback: string;
@@ -220,7 +225,15 @@ const initialMobileBanner = page === "home";
 	)}
 	{siteConfig.banner.homeText.enable && (
 		<div class="banner-stage__copy banner-stage__copy--home" data-banner-home-copy>
-			<h1>{siteConfig.banner.homeText.title}</h1>
+			<h1>
+				<span class="banner-stage__home-title-primary">{homeTitlePrimary}</span>
+				{homeTitleSecondary && (
+					<>
+						<span class="banner-stage__home-title-separator" aria-hidden="true"> | </span>
+						<span class="banner-stage__home-title-secondary">{homeTitleSecondary}</span>
+					</>
+				)}
+			</h1>
 			<p
 				aria-label={defaultInitialSubtitle}
 				data-subtitle-state="complete"
@@ -1049,6 +1062,9 @@ const initialMobileBanner = page === "home";
 		.banner-stage__context-title
 			font-size: clamp(2.5rem, 5rem, 5rem)
 
+		.banner-stage__home-title-secondary
+			font-size: 0.82em
+
 		.banner-stage__copy p
 			margin-top: 0.75rem
 			font: var(--m3e-type-headline-small)
@@ -1142,6 +1158,24 @@ const initialMobileBanner = page === "home";
 
 			&__copy p
 				font-size: 1.125rem
+
+	@media (max-width: 600px)
+		.banner-stage__copy--home h1
+			width: 100%
+			font-size: clamp(1.9rem, 8vw, 2.75rem)
+			text-wrap: balance
+
+		.banner-stage__home-title-primary,
+		.banner-stage__home-title-secondary
+			display: block
+			white-space: nowrap
+
+		.banner-stage__home-title-separator
+			display: none
+
+		.banner-stage__home-title-secondary
+			margin-top: 0.12em
+			font-size: 0.76em
 
 	@keyframes banner-subtitle-caret
 		0%,
