@@ -510,8 +510,12 @@ const initialMobileBanner = page === "home";
 				const nextText = texts[textIndex] || "";
 				textIndex = (textIndex + 1) % texts.length;
 				runtime.subtitleAnimation?.cancel();
+
+				// Re-enter the CSS-hidden start state before replacing the text.
+				// Force style resolution so the new text cannot paint sharply for a frame.
+				subtitle.dataset.subtitleState = "pending";
+				void subtitle.offsetWidth;
 				subtitle.textContent = nextText;
-				subtitle.dataset.subtitleState = "animating";
 				runtime.subtitleAnimation = animate(subtitle, {
 					filter: ["blur(6px)", "blur(0px)"],
 					opacity: [0, 1],
@@ -519,6 +523,7 @@ const initialMobileBanner = page === "home";
 					duration: 800,
 					ease: "out(3)",
 				});
+				subtitle.dataset.subtitleState = "animating";
 				scheduleNextSubtitle();
 			} catch {
 				// A failed optional animation chunk must never leave the subtitle hidden.
