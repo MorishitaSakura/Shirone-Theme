@@ -71,6 +71,9 @@ importers:
       '@tailwindcss/vite':
         specifier: '4'
         version: 4.3.3(vite@8.3.2(@types/node@24.13.3)(esbuild@0.28.2)(jiti@2.7.0)(sass@1.80.4)(stylus@0.64.0)(terser@5.43.1)(yaml@2.9.1))
+      animejs:
+        specifier: 4.2.2
+        version: 4.2.2
       astro:
         specifier: 7.3.5
         version: 7.3.5(@astrojs/markdown-remark@7.3.1)(@types/node@24.13.3)(jiti@2.7.0)(sass@1.80.4)(stylus@0.64.0)(terser@5.43.1)(yaml@2.9.1)
@@ -6673,7 +6676,12 @@ packages:
   zwitch@2.0.4:
     resolution: {integrity: sha512-bXE4cR/kVZhKZX/RjPEflHaKVhUVl85noU3v6b8apfQEc1x4A+zBxjZ4lN8LqGd6WZ3dl98pY4o717VFmoPp+A==}
 
+  animejs@4.2.2:
+    resolution: {tarball: https://registry.npmjs.org/animejs/-/animejs-4.2.2.tgz}
+
 snapshots:
+
+  animejs@4.2.2: {}
 
   '@adobe/css-tools@4.3.3': {}
 
@@ -9143,6 +9151,10 @@ snapshots:
       '@iconify/tools': 5.0.14
       '@iconify/types': 2.0.0
       '@iconify/utils': 3.1.4
+
+  animejs@4.2.2:
+    resolution: {tarball: https://registry.npmjs.org/animejs/-/animejs-4.2.2.tgz}
+
 
   astro@7.3.5(@astrojs/markdown-remark@7.3.1)(@types/node@24.13.3)(jiti@2.7.0)(sass@1.80.4)(stylus@0.64.0)(terser@5.43.1)(yaml@2.9.1):
     dependencies:

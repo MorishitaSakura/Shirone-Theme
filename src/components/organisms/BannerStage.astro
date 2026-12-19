@@ -149,7 +149,6 @@ const subtitleArray = Array.isArray(rawSubtitles)
 	? rawSubtitles
 	: [rawSubtitles];
 const defaultInitialSubtitle = subtitleArray[0] ?? "";
-const typewriter = siteConfig.banner.homeText.typewriter;
 const carouselFadeDuration = Math.min(
 	Math.max(siteConfig.banner.carousel?.fadeDuration ?? 1200, 300),
 	3000,
@@ -180,11 +179,6 @@ const initialMobileBanner = page === "home";
 	data-position={siteConfig.banner.position ?? "center"}
 	data-home-title={siteConfig.banner.homeText.title}
 	data-home-subtitles={JSON.stringify(subtitleArray)}
-	data-subtitle-typewriter-enabled={String(typewriter.enable)}
-	data-subtitle-typewriter-loop={String(typewriter.loop)}
-	data-subtitle-typewriter-speed={String(Math.max(typewriter.speed, 1))}
-	data-subtitle-typewriter-delete-speed={String(Math.max(typewriter.deleteSpeed ?? 50, 1))}
-	data-subtitle-typewriter-pause-time={String(Math.max(typewriter.pauseTime ?? 2000, 0))}
 >
 	<div class="banner-stage__media" aria-hidden="true">
 		<picture>
@@ -291,6 +285,7 @@ const initialMobileBanner = page === "home";
 		subtitlePage: SidebarPage | null;
 		subtitleTimer: number | null;
 		subtitleVisible: boolean;
+		subtitleAnimation: { cancel(): void } | null;
 		contextAnimation: Animation | null;
 		contextTransitionPending: boolean;
 		titleFitFrame: number | null;
@@ -372,6 +367,7 @@ const initialMobileBanner = page === "home";
 		subtitlePage: null,
 		subtitleTimer: null,
 		subtitleVisible: false,
+		subtitleAnimation: null,
 		contextAnimation: null,
 		contextTransitionPending: false,
 		titleFitFrame: null,
@@ -398,36 +394,14 @@ const initialMobileBanner = page === "home";
 		runtime.timer = null;
 	}
 
-	function subtitleSegments(value: string): string[] {
-		if (typeof Intl.Segmenter === "function") {
-			const segmenter = new Intl.Segmenter(undefined, {
-				granularity: "grapheme",
-			});
-			return [...segmenter.segment(value)].map(({ segment }) => segment);
-		}
-		return Array.from(value);
-	}
-
-	function getSubtitleTexts(): string[] {
-		try {
-			const parsed = JSON.parse(stage?.dataset.homeSubtitles || "[]");
-			if (Array.isArray(parsed) && parsed.length > 0) {
-				return parsed.filter(Boolean);
-			}
-		} catch {
-			// ignore
-		}
-		const initial =
-			subtitle?.getAttribute("aria-label") || subtitle?.textContent || "";
-		return initial ? [initial] : [];
-	}
-
-	function stopSubtitleTyping() {
+	function stopSubtitleCarousel() {
 		runtime.subtitleGeneration += 1;
 		if (runtime.subtitleTimer !== null) {
 			window.clearTimeout(runtime.subtitleTimer);
 		}
 		runtime.subtitleTimer = null;
+		runtime.subtitleAnimation?.cancel();
+		runtime.subtitleAnimation = null;
 		runtime.subtitleVisible = false;
 		if (subtitle) {
 			const texts = getSubtitleTexts();
@@ -437,7 +411,7 @@ const initialMobileBanner = page === "home";
 	}
 
 	function showSubtitleImmediately() {
-		stopSubtitleTyping();
+		stopSubtitleCarousel();
 		runtime.subtitleVisible = true;
 		if (subtitle) {
 			const texts = getSubtitleTexts();
@@ -453,24 +427,16 @@ const initialMobileBanner = page === "home";
 		return Number.isFinite(value) && value > 0 ? value : fallback;
 	}
 
-	function startSubtitleTyping(page: SidebarPage | undefined) {
+	function startSubtitleCarousel(page: SidebarPage | undefined) {
 		if (!subtitle || !page || page !== "home") {
-			stopSubtitleTyping();
+			stopSubtitleCarousel();
 			runtime.subtitlePage = page ?? null;
 			return;
 		}
 
-		if (
-			runtime.subtitlePage === page &&
-			runtime.subtitleVisible &&
-			!(prefersReducedMotion() && subtitle.dataset.subtitleState === "typing")
-		)
-			return;
+		if (runtime.subtitlePage === page && runtime.subtitleVisible) return;
 		runtime.subtitlePage = page;
-		if (
-			stage?.dataset.subtitleTypewriterEnabled !== "true" ||
-			prefersReducedMotion()
-		) {
+		if (prefersReducedMotion()) {
 			showSubtitleImmediately();
 			return;
 		}
@@ -480,7 +446,8 @@ const initialMobileBanner = page === "home";
 		if (runtime.subtitleTimer !== null) {
 			window.clearTimeout(runtime.subtitleTimer);
 		}
-		runtime.subtitleTimer = null;
+		runtime.subtitleAnimation?.cancel();
+		runtime.subtitleAnimation = null;
 		runtime.subtitleVisible = true;
 
 		const texts = getSubtitleTexts();
@@ -490,73 +457,38 @@ const initialMobileBanner = page === "home";
 			return;
 		}
 
-		const loop = stage?.dataset.subtitleTypewriterLoop === "true";
-		const configuredSpeed = Number.parseFloat(
-			stage?.dataset.subtitleTypewriterSpeed || "120",
-		);
-		const speed = Number.isFinite(configuredSpeed)
-			? Math.max(configuredSpeed, 1)
-			: 120;
-		const configuredDeleteSpeed = Number.parseFloat(
-			stage?.dataset.subtitleTypewriterDeleteSpeed || "50",
-		);
-		const deleteSpeed = Number.isFinite(configuredDeleteSpeed)
-			? Math.max(configuredDeleteSpeed, 1)
-			: 50;
-		const configuredPauseTime = Number.parseFloat(
-			stage?.dataset.subtitleTypewriterPauseTime || "2000",
-		);
-		const pauseTime = Number.isFinite(configuredPauseTime)
-			? Math.max(configuredPauseTime, 0)
-			: 2000;
-
 		let textIndex = 0;
-		let charIndex = 0;
-		let isDeleting = false;
-		subtitle.textContent = "";
-		subtitle.dataset.subtitleState = "typing";
-
-		const step = () => {
+		const showNextSubtitle = () => {
 			if (generation !== runtime.subtitleGeneration || !subtitle) return;
+			const nextText = texts[textIndex] || "";
+			subtitle.textContent = nextText;
+			subtitle.dataset.subtitleState = "complete";
+			textIndex = (textIndex + 1) % texts.length;
 
-			const currentText = texts[textIndex] || "";
-			const segments = subtitleSegments(currentText);
-
-			if (isDeleting) {
-				if (charIndex > 0) {
-					charIndex -= 1;
-					subtitle.textContent = segments.slice(0, charIndex).join("");
-					runtime.subtitleTimer = window.setTimeout(step, deleteSpeed);
-				} else {
-					// 当前句子已反向回退完毕，切换至下一条并开始正向打字
-					isDeleting = false;
-					textIndex = (textIndex + 1) % texts.length;
-					runtime.subtitleTimer = window.setTimeout(step, speed);
-				}
+			if (texts.length > 1) {
+				runtime.subtitleTimer = window.setTimeout(showNextSubtitle, 6000);
 			} else {
-				if (charIndex < segments.length) {
-					charIndex += 1;
-					subtitle.textContent = segments.slice(0, charIndex).join("");
-					runtime.subtitleTimer = window.setTimeout(step, speed);
-				} else {
-					// 当前句子完整打字呈现
-					subtitle.dataset.subtitleState = "complete";
-					// 若配置了多句或者启用了循环回退
-					if (texts.length > 1 || loop) {
-						isDeleting = true;
-						runtime.subtitleTimer = window.setTimeout(() => {
-							if (generation !== runtime.subtitleGeneration || !subtitle) return;
-							subtitle.dataset.subtitleState = "typing";
-							step();
-						}, pauseTime);
-					} else {
-						runtime.subtitleTimer = null;
-					}
-				}
+				runtime.subtitleTimer = null;
+			}
+
+			if (typeof window !== "undefined" && !prefersReducedMotion()) {
+				void import("animejs").then(({ animate }) => {
+					if (generation !== runtime.subtitleGeneration || !subtitle) return;
+					runtime.subtitleAnimation?.cancel();
+					runtime.subtitleAnimation = animate(subtitle, {
+						filter: ["blur(6px)", "blur(0px)"],
+						opacity: [0, 1],
+					scale: [1.02, 1],
+					duration: 800,
+					ease: "out(3)",
+				});
+				}).catch(() => {
+					// Keep the complete subtitle visible if the optional animation chunk fails.
+				});
 			}
 		};
 
-		step();
+		showNextSubtitle();
 	}
 
 	function preloadNext(images: string[], index: number) {
@@ -922,8 +854,8 @@ const initialMobileBanner = page === "home";
 				? contextTitle?.textContent || ""
 				: stage.dataset.homeTitle || "",
 		);
-		if (copyMode === "home") startSubtitleTyping(page);
-		else stopSubtitleTyping();
+		if (copyMode === "home") startSubtitleCarousel(page);
+		else stopSubtitleCarousel();
 
 		if (!state.visible || !state.assetGroup) {
 			stopRotation();
@@ -972,6 +904,8 @@ const initialMobileBanner = page === "home";
 					if (prefersReducedMotion()) {
 						stopLayerMotions();
 						showSubtitleImmediately();
+					} else {
+						runtime.subtitlePage = null;
 					}
 					syncBanner();
 				});
@@ -1069,15 +1003,6 @@ const initialMobileBanner = page === "home";
 			margin-top: 0.75rem
 			font: var(--m3e-type-headline-small)
 
-			&[data-subtitle-state="typing"]::after
-				content: ""
-				display: inline-block
-				width: 0.08em
-				height: 1em
-				margin-inline-start: 0.12em
-				vertical-align: -0.12em
-				background: currentColor
-				animation: banner-subtitle-caret var(--m3e-duration-long) steps(1, end) infinite
 
 		.banner-stage__copy--context
 			inset: 50% auto auto 50%
@@ -1177,22 +1102,12 @@ const initialMobileBanner = page === "home";
 			margin-top: 0.12em
 			font-size: 0.84em
 
-	@keyframes banner-subtitle-caret
-		0%,
-		49%
-			opacity: 1
-		50%,
-		100%
-			opacity: 0
-
-	:global(html.motion-reduced) .banner-stage__image,
-	:global(html.motion-reduced) .banner-stage__copy p[data-subtitle-state="typing"]::after
+	:global(html.motion-reduced) .banner-stage__image
 		transition: none
 		animation: none
 
 	@media (prefers-reduced-motion: reduce)
-		.banner-stage__image,
-		.banner-stage__copy p[data-subtitle-state="typing"]::after
+		.banner-stage__image
 			transition: none
 			animation: none
 </style>
