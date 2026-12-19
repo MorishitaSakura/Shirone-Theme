@@ -44,17 +44,7 @@ export type BannerConfig = {
 		title: string;
 		/** 首页副标题文本，支持单条字符串或多条交替循环的字符串数组 */
 		subtitle: string | string[];
-		typewriter: {
-			enable: boolean;
-			/** 打字速度（每个字符间隔，毫秒，默认 120） */
-			speed: number;
-			/** 回退反向删除速度（每个字符间隔，毫秒，默认 50） */
-			deleteSpeed?: number;
-			/** 打字完成后等待停顿时间（毫秒，默认 2000） */
-			pauseTime?: number;
-			/** 完成后是否循环播放（默认 true） */
-			loop: boolean;
-		};
+		/** 副标题以整句模糊聚焦方式轮播，动画由首页按需加载。 */
 	};
 	carousel: {
 		enable: boolean;
