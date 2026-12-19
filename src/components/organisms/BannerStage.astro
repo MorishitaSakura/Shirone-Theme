@@ -386,9 +386,10 @@ const initialMobileBanner = page === "home";
 	};
 
 	function currentPage(): SidebarPage | undefined {
-		return document.getElementById("swup-container")?.dataset.currentPage as
-			| SidebarPage
-			| undefined;
+		const containerPage = document.getElementById("swup-container")?.dataset
+			.currentPage;
+		const initialPage = document.body.dataset.currentPage;
+		return (containerPage || initialPage) as SidebarPage | undefined;
 	}
 
 	function currentViewport(): BannerViewport {
